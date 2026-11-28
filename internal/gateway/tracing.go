@@ -12,7 +12,7 @@ type tracingMiddleware struct {
 }
 
 func (m tracingMiddleware) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	ctx, span := otel.Tracer("cloudlens.gateway").Start(r.Context(), "http.request")
+	ctx, span := otel.Tracer("orestes.gateway").Start(r.Context(), "http.request")
 	defer span.End()
 
 	span.SetAttributes(

@@ -1,4 +1,4 @@
-# CloudLens — Cloud Native Ecommerce Platform
+# Orestes — Cloud Native Ecommerce Platform
 
 A cloud-native e-commerce platform: a Go API gateway, a React storefront, and a full observability stack, all started with one `docker compose up`.
 
@@ -24,7 +24,7 @@ A cloud-native e-commerce platform: a Go API gateway, a React storefront, and a 
 
 ## 1. Project overview
 
-CloudLens is built as a modular microservice platform. This milestone delivers the foundation:
+Orestes is built as a modular microservice platform. This milestone delivers the foundation:
 
 - a Go **API gateway** with health checks, Prometheus metrics, OpenTelemetry request spans and Swagger docs
 - a React + Vite **storefront** (shop, cart, checkout, orders, live gateway status)
@@ -37,9 +37,12 @@ CloudLens is built as a modular microservice platform. This milestone delivers t
 
 **Storefront**
 - Product catalog with category filters
-- Persistent cart with quantity controls
+- Search, sort by price or name, and a saved-items list (heart)
+- Product detail popup with quantity picker
+- Persistent cart with quantity controls, free-shipping progress bar and promo code (`ORESTES10`)
+- Dark mode and add-to-cart notifications
 - Checkout that creates an order (`pending`, total in cents, timestamp, matching the `orders` table)
-- Order history
+- Order history with item details and order cancellation
 - Live gateway status page: calls `/health/live`, `/health/ready`, `/` and `/metrics` every 5 seconds
 
 **Platform**
@@ -208,20 +211,20 @@ Frontend: see `frontend/.env.example` (`VITE_API_MODE`, `VITE_API_BASE`).
 
 The images below are generated from the running stack with one command (see [Regenerating the screenshots](#regenerating-the-screenshots)).
 
-### Storefront
+### Storefront and platform
 
 | | |
 | --- | --- |
-| ![Home](docs/screenshots/01-home-hero.png)<br>**1. Home.** Hero with the interactive aperture. | ![Catalog](docs/screenshots/02-catalog.png)<br>**2. Catalog.** Product grid with price and description. |
-| ![Filter](docs/screenshots/03-filter-lenses.png)<br>**3. Filter.** Category chips narrow the grid. | ![Empty cart](docs/screenshots/04-cart-empty.png)<br>**4. Empty cart.** Points back to the shop. |
-| ![Cart](docs/screenshots/05-cart-items.png)<br>**5. Cart.** Quantities, email and order total. | ![Order placed](docs/screenshots/06-order-placed.png)<br>**6. Order placed.** Confirmation with order number and status. |
-| ![Orders](docs/screenshots/07-orders.png)<br>**7. Orders.** History with status and total. | ![Status](docs/screenshots/08-gateway-status.png)<br>**8. Gateway status.** Live health checks and request count. |
-
-### Platform
-
-| | |
-| --- | --- |
-| ![Swagger](docs/screenshots/09-swagger.png)<br>**9. Swagger UI.** Gateway API documentation. | ![Prometheus](docs/screenshots/10-prometheus-targets.png)<br>**10. Prometheus targets.** The gateway being scraped. |
+| ![Home](docs/screenshots/01-home-hero.png)<br>**1. Home.** Hero with the interactive aperture. | ![Catalog](docs/screenshots/02-catalog.png)<br>**2. Catalog.** Product grid with search and sort. |
+| ![Search](docs/screenshots/03-search.png)<br>**3. Search.** Filter products as you type. | ![Sort](docs/screenshots/04-sort-price.png)<br>**4. Sort.** Price low to high. |
+| ![Category filter](docs/screenshots/05-filter-lenses.png)<br>**5. Category filter.** Chips narrow the grid. | ![Saved items](docs/screenshots/06-saved-items.png)<br>**6. Saved items.** Products marked with the heart. |
+| ![Product popup](docs/screenshots/07-product-popup.png)<br>**7. Product popup.** Details and quantity picker. | ![Notification](docs/screenshots/08-add-to-cart-toast.png)<br>**8. Notification.** Confirmation after adding to cart. |
+| ![Empty cart](docs/screenshots/09-cart-empty.png)<br>**9. Empty cart.** Points back to the shop. | ![Cart](docs/screenshots/10-cart-items.png)<br>**10. Cart.** Quantities and free-shipping progress. |
+| ![Promo code](docs/screenshots/11-promo-applied.png)<br>**11. Promo code.** Discount, shipping and total. | ![Order placed](docs/screenshots/12-order-placed.png)<br>**12. Order placed.** Confirmation with order number. |
+| ![Orders](docs/screenshots/13-orders.png)<br>**13. Orders.** History with item details. | ![Order cancelled](docs/screenshots/14-order-cancelled.png)<br>**14. Order cancelled.** Pending orders can be cancelled. |
+| ![Dark mode](docs/screenshots/15-dark-mode.png)<br>**15. Dark mode.** Toggle in the header. | ![Mobile](docs/screenshots/16-mobile.png)<br>**16. Mobile.** Responsive layout at 390 px. |
+| ![Gateway status](docs/screenshots/17-gateway-status.png)<br>**17. Gateway status.** Live health checks and request count. | ![Swagger UI](docs/screenshots/18-swagger.png)<br>**18. Swagger UI.** Gateway API documentation. |
+| ![Prometheus targets](docs/screenshots/19-prometheus-targets.png)<br>**19. Prometheus targets.** The gateway being scraped. | ![Grafana](docs/screenshots/20-grafana.png)<br>**20. Grafana.** Dashboards (admin / admin). |
 
 ### Regenerating the screenshots
 
@@ -234,7 +237,7 @@ npm run install-browser
 npm run capture
 ```
 
-Images are written to `docs/screenshots/` at 1440×900. Override the URLs with `APP_URL`, `GATEWAY_URL` and `PROM_URL` if your ports differ.
+Images are written to `docs/screenshots/` at 1440×900 (the mobile shot is 390×844). Override the URLs with `APP_URL`, `GATEWAY_URL`, `PROM_URL` and `GRAFANA_URL` if your ports differ.
 
 ## 12. Development workflow
 

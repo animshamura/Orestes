@@ -3,7 +3,7 @@ host: localhost:8080
 info:
   contact: {}
   description: A cloud-native e-commerce API gateway service
-  title: CloudLens API Gateway
+  title: Orestes API Gateway
   version: "1.0"
 paths:
   /:

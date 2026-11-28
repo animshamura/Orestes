@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { api, money, MODE } from './api.js'
+import { api, money, pricing, PROMOS, SHIPPING_FREE_OVER, MODE } from './api.js'
 
 function useHash() {
   const [h, setH] = useState(location.hash.slice(1) || 'shop')
@@ -11,10 +11,16 @@ function useHash() {
   return h
 }
 
+function useStored(key, init) {
+  const [v, setV] = useState(() => { try { return JSON.parse(localStorage.getItem(key)) ?? init } catch { return init } })
+  useEffect(() => { try { localStorage.setItem(key, JSON.stringify(v)) } catch { /* ignore */ } }, [key, v])
+  return [v, setV]
+}
+
 function useCart() {
-  const [lines, setLines] = useState(() => { try { return JSON.parse(localStorage.getItem('cl_cart')) ?? [] } catch { return [] } })
-  useEffect(() => { try { localStorage.setItem('cl_cart', JSON.stringify(lines)) } catch { /* ignore */ } }, [lines])
-  const add = useCallback((p) => setLines((l) => l.some((x) => x.id === p.id) ? l.map((x) => x.id === p.id ? { ...x, qty: x.qty + 1 } : x) : [...l, { ...p, qty: 1 }]), [])
+  const [lines, setLines] = useState(() => { try { return JSON.parse(localStorage.getItem('orestes_cart')) ?? [] } catch { return [] } })
+  useEffect(() => { try { localStorage.setItem('orestes_cart', JSON.stringify(lines)) } catch { /* ignore */ } }, [lines])
+  const add = useCallback((p, n = 1) => setLines((l) => l.some((x) => x.id === p.id) ? l.map((x) => x.id === p.id ? { ...x, qty: x.qty + n } : x) : [...l, { ...p, qty: n }]), [])
   const setQty = useCallback((id, qty) => setLines((l) => qty < 1 ? l.filter((x) => x.id !== id) : l.map((x) => x.id === id ? { ...x, qty } : x)), [])
   const clear = useCallback(() => setLines([]), [])
   const count = lines.reduce((s, l) => s + l.qty, 0)
@@ -53,13 +59,23 @@ function Aperture() {
   )
 }
 
-function Shop({ cart }) {
+function Shop({ onAdd, wish, onOpen }) {
   const [products, setProducts] = useState(null)
   const [error, setError] = useState('')
   const [cat, setCat] = useState('All')
+  const [q, setQ] = useState('')
+  const [sort, setSort] = useState('featured')
   useEffect(() => { api.products().then(setProducts).catch((e) => setError(e.message)) }, [])
-  const cats = useMemo(() => ['All', ...new Set((products ?? []).map((p) => p.category))], [products])
-  const shown = (products ?? []).filter((p) => cat === 'All' || p.category === cat)
+  const cats = useMemo(() => ['All', ...new Set((products ?? []).map((p) => p.category)), 'Saved'], [products])
+  const shown = useMemo(() => {
+    const t = q.trim().toLowerCase()
+    const list = (products ?? []).filter((p) =>
+      (cat === 'All' || (cat === 'Saved' ? wish.has(p.id) : p.category === cat)) && (!t || `${p.name} ${p.blurb}`.toLowerCase().includes(t)))
+    if (sort === 'low') list.sort((a, b) => a.price_cents - b.price_cents)
+    if (sort === 'high') list.sort((a, b) => b.price_cents - a.price_cents)
+    if (sort === 'name') list.sort((a, b) => a.name.localeCompare(b.name))
+    return list
+  }, [products, cat, q, sort, wish])
   return (
     <>
       <section className="hero">
@@ -69,19 +85,28 @@ function Shop({ cart }) {
         </div>
         <Aperture />
       </section>
+      <div className="toolbar">
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search products" aria-label="Search products" />
+        <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort products">
+          <option value="featured">Featured</option><option value="low">Price: low to high</option>
+          <option value="high">Price: high to low</option><option value="name">Name A–Z</option>
+        </select>
+      </div>
       <div className="chips" role="group" aria-label="Filter by category">
-        {cats.map((c) => <button key={c} className={c === cat ? 'chip on' : 'chip'} onClick={() => setCat(c)}>{c}</button>)}
+        {cats.map((c) => <button key={c} className={c === cat ? 'chip on' : 'chip'} onClick={() => setCat(c)}>{c === 'Saved' ? `♥ Saved` : c}</button>)}
       </div>
       {error && <p className="note err">Couldn’t load products: {error}. Check that the gateway is running, or set VITE_API_MODE=mock.</p>}
       {!products && !error && <p className="note">Loading products…</p>}
+      {products && !shown.length && <p className="note">{cat === 'Saved' && !q ? 'Nothing saved yet. Tap the heart on a product.' : 'No products match your search.'}</p>}
       <div className="grid">
         {shown.map((p) => (
           <article key={p.id} className="card">
-            <Lens hue={p.hue ?? 220} className="art" />
+            <button className={wish.has(p.id) ? 'heart on' : 'heart'} onClick={() => wish.toggle(p.id)} aria-pressed={wish.has(p.id)} aria-label={`Save ${p.name}`}>♥</button>
+            <button className="artbtn" onClick={() => onOpen(p)} aria-label={`View ${p.name}`}><Lens hue={p.hue ?? 220} className="art" /></button>
             <div className="meta"><span>{p.category}</span><strong>{money(p.price_cents)}</strong></div>
-            <h3>{p.name}</h3>
+            <h3><button className="link" onClick={() => onOpen(p)}>{p.name}</button></h3>
             <p>{p.blurb}</p>
-            <button className="btn" onClick={() => cart.add(p)}>Add to cart</button>
+            <button className="btn" onClick={() => onAdd(p)}>Add to cart</button>
           </article>
         ))}
       </div>
@@ -89,10 +114,44 @@ function Shop({ cart }) {
   )
 }
 
+function ProductModal({ p, onClose, onAdd, wish }) {
+  const [qty, setQty] = useState(1)
+  useEffect(() => {
+    const k = (e) => e.key === 'Escape' && onClose()
+    addEventListener('keydown', k)
+    return () => removeEventListener('keydown', k)
+  }, [onClose])
+  return (
+    <div className="scrim center" onClick={onClose}>
+      <section className="modal" role="dialog" aria-label={p.name} onClick={(e) => e.stopPropagation()}>
+        <button className="x" onClick={onClose} aria-label="Close">✕</button>
+        <Lens hue={p.hue ?? 220} className="big" />
+        <div className="info">
+          <span className="tag">{p.category}</span>
+          <h2>{p.name}</h2>
+          <p>{p.blurb}</p>
+          <strong className="price">{money(p.price_cents)}</strong>
+          <div className="row">
+            <div className="qty">
+              <button onClick={() => setQty((n) => Math.max(1, n - 1))} aria-label="Decrease quantity">−</button>
+              <span>{qty}</span>
+              <button onClick={() => setQty((n) => n + 1)} aria-label="Increase quantity">+</button>
+            </div>
+            <button className="btn" onClick={() => { onAdd(p, qty); onClose() }}>Add to cart</button>
+            <button className={wish.has(p.id) ? 'heart inline on' : 'heart inline'} onClick={() => wish.toggle(p.id)} aria-pressed={wish.has(p.id)} aria-label="Save for later">♥</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  )
+}
+
 function Orders() {
   const [orders, setOrders] = useState(null)
   const [error, setError] = useState('')
-  useEffect(() => { api.orders().then(setOrders).catch((e) => setError(e.message)) }, [])
+  const load = useCallback(() => api.orders().then(setOrders).catch((e) => setError(e.message)), [])
+  useEffect(() => { load() }, [load])
+  const cancel = async (id) => { try { await api.cancelOrder(id); load() } catch (e) { setError(e.message) } }
   if (error) return <p className="note err">Couldn’t load orders: {error}</p>
   if (!orders) return <p className="note">Loading orders…</p>
   if (!orders.length) return <div className="empty"><h2>No orders yet</h2><p>Orders you place show up here.</p><a className="btn" href="#shop">Browse the shop</a></div>
@@ -105,6 +164,13 @@ function Orders() {
             <div><strong>Order #{o.id}</strong><span>{new Date(o.created_at).toLocaleString()}</span></div>
             <span className={`pill ${o.status}`}>{o.status}</span>
             <strong>{money(o.total_cents)}</strong>
+            {o.items?.length > 0 && (
+              <details className="items">
+                <summary>{o.items.reduce((s, i) => s + i.qty, 0)} items</summary>
+                <ul>{o.items.map((i) => <li key={i.id}><span>{i.qty} × {i.name}</span><span>{money(i.qty * i.price_cents)}</span></li>)}</ul>
+              </details>
+            )}
+            {o.status === 'pending' && <button className="link danger" onClick={() => cancel(o.id)}>Cancel order</button>}
           </li>
         ))}
       </ul>
@@ -153,15 +219,24 @@ function CartDrawer({ cart, open, onClose }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [done, setDone] = useState(null)
+  const [code, setCode] = useState('')
+  const [promo, setPromo] = useState('')
+  const [promoMsg, setPromoMsg] = useState('')
+  const price = pricing(cart.total, promo)
   const close = () => { setDone(null); setError(''); onClose() }
+  const applyCode = () => {
+    const c = code.trim().toUpperCase()
+    if (c in PROMOS) { setPromo(c); setPromoMsg(`${c} applied`) } else { setPromo(''); setPromoMsg('That code isn’t valid') }
+  }
   const checkout = async (e) => {
     e.preventDefault()
     setBusy(true); setError('')
-    try { setDone(await api.createOrder({ email, items: cart.lines })); cart.clear() }
+    try { setDone(await api.createOrder({ email, items: cart.lines, promo })); cart.clear(); setPromo(''); setCode(''); setPromoMsg('') }
     catch (err) { setError(err.message) }
     finally { setBusy(false) }
   }
   if (!open) return null
+  const toFree = SHIPPING_FREE_OVER - cart.total
   return (
     <div className="scrim" onClick={close}>
       <aside className="drawer" role="dialog" aria-label="Cart" onClick={(e) => e.stopPropagation()}>
@@ -172,6 +247,10 @@ function CartDrawer({ cart, open, onClose }) {
           <div className="empty"><p>Your cart is empty.</p><a className="btn" href="#shop" onClick={close}>Browse the shop</a></div>
         ) : (
           <form onSubmit={checkout}>
+            <div className="ship">
+              <p>{toFree > 0 ? `Add ${money(toFree)} more for free shipping` : 'You’ve unlocked free shipping'}</p>
+              <div className="bar"><i style={{ width: `${Math.min(100, (cart.total / SHIPPING_FREE_OVER) * 100)}%` }} /></div>
+            </div>
             <ul className="lines">
               {cart.lines.map((l) => (
                 <li key={l.id}>
@@ -186,9 +265,20 @@ function CartDrawer({ cart, open, onClose }) {
               ))}
             </ul>
             <footer>
+              <div className="promo">
+                <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Promo code (try ORESTES10)" aria-label="Promo code" />
+                <button type="button" className="btn ghost" onClick={applyCode}>Apply</button>
+              </div>
+              {promoMsg && <p className={`note ${promo ? '' : 'err'}`}>{promoMsg}</p>}
+              <dl className="sum">
+                <dt>Subtotal</dt><dd>{money(price.subtotal)}</dd>
+                {price.discount > 0 && <><dt>Discount</dt><dd>−{money(price.discount)}</dd></>}
+                <dt>Shipping</dt><dd>{price.shipping ? money(price.shipping) : 'Free'}</dd>
+                <dt>Total</dt><dd><strong>{money(price.total)}</strong></dd>
+              </dl>
               <label>Email for order updates<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" /></label>
               {error && <p className="note err">{error}</p>}
-              <button className="btn" disabled={busy}>{busy ? 'Placing order…' : `Place order · ${money(cart.total)}`}</button>
+              <button className="btn" disabled={busy}>{busy ? 'Placing order…' : `Place order · ${money(price.total)}`}</button>
             </footer>
           </form>
         )}
@@ -201,20 +291,36 @@ export default function App() {
   const page = useHash()
   const cart = useCart()
   const [open, setOpen] = useState(false)
+  const [view, setView] = useState(null)
+  const [toast, setToast] = useState('')
+  const [saved, setSaved] = useStored('orestes_saved', [])
+  const [dark, setDark] = useStored('orestes_dark', matchMedia('(prefers-color-scheme: dark)').matches)
+  useEffect(() => { document.documentElement.dataset.theme = dark ? 'dark' : 'light' }, [dark])
+  useEffect(() => {
+    if (!toast) return
+    const t = setTimeout(() => setToast(''), 2200)
+    return () => clearTimeout(t)
+  }, [toast])
+  const wish = { has: (id) => saved.includes(id), toggle: (id) => setSaved((s) => s.includes(id) ? s.filter((x) => x !== id) : [...s, id]) }
+  const onAdd = (p, n = 1) => { cart.add(p, n); setToast(`${n > 1 ? `${n} × ` : ''}${p.name} added to cart`) }
+  const closeView = useCallback(() => setView(null), [])
   return (
     <>
       <header className="top">
-        <a className="logo" href="#shop">CloudLens</a>
+        <a className="logo" href="#shop">Orestes</a>
         <nav>
           {[['shop', 'Shop'], ['orders', 'Orders'], ['status', 'Status']].map(([k, l]) => <a key={k} href={`#${k}`} aria-current={page === k ? 'page' : undefined}>{l}</a>)}
         </nav>
+        <button className="iconbtn" onClick={() => setDark((d) => !d)} aria-label="Toggle dark mode">{dark ? '☀' : '☾'}</button>
         <button className="cartbtn" onClick={() => setOpen(true)}>Cart <b>{cart.count}</b></button>
       </header>
       <main>
-        {page === 'orders' ? <Orders /> : page === 'status' ? <Status /> : <Shop cart={cart} />}
+        {page === 'orders' ? <Orders /> : page === 'status' ? <Status /> : <Shop onAdd={onAdd} wish={wish} onOpen={setView} />}
       </main>
       {MODE === 'mock' && <p className="foot">Demo data: products and orders are stored in this browser. Set VITE_API_MODE=live to use the gateway.</p>}
+      {view && <ProductModal p={view} onClose={closeView} onAdd={onAdd} wish={wish} />}
       <CartDrawer cart={cart} open={open} onClose={() => setOpen(false)} />
+      <div className="toast" role="status" data-show={!!toast}>{toast}</div>
     </>
   )
 }

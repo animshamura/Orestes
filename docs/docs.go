@@ -87,7 +87,7 @@ var SwaggerInfo = &swag.Spec{
 	Host:             "localhost:8080",
 	BasePath:         "/",
 	Schemes:          []string{"http", "https"},
-	Title:            "CloudLens API Gateway",
+	Title:            "Orestes API Gateway",
 	Description:      "A cloud-native e-commerce API gateway service",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,

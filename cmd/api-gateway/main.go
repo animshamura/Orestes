@@ -18,7 +18,7 @@ import (
 	"github.com/cloudlens/cloud-native-ecommerce/pkg/httpserver"
 )
 
-// @title CloudLens API Gateway
+// @title Orestes API Gateway
 // @version 1.0
 // @description A cloud-native e-commerce API gateway service
 // @host localhost:8080

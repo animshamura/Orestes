@@ -7,6 +7,14 @@ export const MODE = import.meta.env.VITE_API_MODE ?? 'mock'
 export const money = (cents) =>
   new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(cents / 100)
 
+export const SHIPPING_FREE_OVER = 50000
+export const PROMOS = { ORESTES10: 0.1 }
+export function pricing(subtotal, promo = '') {
+  const discount = Math.round(subtotal * (PROMOS[promo] ?? 0))
+  const shipping = subtotal === 0 || subtotal >= SHIPPING_FREE_OVER ? 0 : 1500
+  return { subtotal, discount, shipping, total: subtotal - discount + shipping }
+}
+
 const CATALOG = [
   { id: 1, name: '35mm f/1.4 Prime', category: 'Lenses', price_cents: 89900, hue: 265, blurb: 'Fast, sharp wide-normal for low light and street work.' },
   { id: 2, name: '85mm f/1.8 Portrait', category: 'Lenses', price_cents: 74900, hue: 330, blurb: 'Soft background falloff with crisp eyes.' },
@@ -34,20 +42,25 @@ export const api = {
   },
 
   // Order shape mirrors migrations/001_init_schema.sql (orders.status, total_cents, created_at).
-  async createOrder({ email, items }) {
-    const total_cents = items.reduce((s, i) => s + i.price_cents * i.qty, 0)
+  async createOrder({ email, items, promo }) {
+    const total_cents = pricing(items.reduce((s, i) => s + i.price_cents * i.qty, 0), promo).total
     if (MODE === 'live') {
-      return json('/api/v1/orders', { method: 'POST', body: JSON.stringify({ email, items: items.map(({ id, qty }) => ({ product_id: id, qty })) }) }) // LIVE
+      return json('/api/v1/orders', { method: 'POST', body: JSON.stringify({ email, promo, items: items.map(({ id, qty }) => ({ product_id: id, qty })) }) }) // LIVE
     }
-    const orders = read('cl_orders', [])
+    const orders = read('orestes_orders', [])
     const order = { id: (orders[0]?.id ?? 1000) + 1, email, status: 'pending', total_cents, created_at: new Date().toISOString(), items }
-    write('cl_orders', [order, ...orders])
+    write('orestes_orders', [order, ...orders])
     return order
   },
 
   async orders() {
     if (MODE === 'live') return json('/api/v1/orders') // LIVE
-    return read('cl_orders', [])
+    return read('orestes_orders', [])
+  },
+
+  async cancelOrder(id) {
+    if (MODE === 'live') return json(`/api/v1/orders/${id}/cancel`, { method: 'POST' }) // LIVE
+    write('orestes_orders', read('orestes_orders', []).map((o) => o.id === id ? { ...o, status: 'cancelled' } : o))
   },
 
   // Real calls against the endpoints the gateway already has.
