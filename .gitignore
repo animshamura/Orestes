@@ -1,0 +1,44 @@
+# ---- Go ----
+# Built binary at the repo root only (a bare "api-gateway" would also hide cmd/api-gateway/)
+/api-gateway
+/api-gateway.exe
+/bin/
+*.exe
+*.test
+*.out
+coverage.out
+coverage.html
+vendor/
+
+# ---- Node / Frontend ----
+node_modules/
+frontend/dist/
+scripts/screenshots/node_modules/
+npm-debug.log*
+yarn-error.log*
+.vite/
+
+# ---- Environment and secrets ----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ---- Docker / local data ----
+*.log
+docker-compose.override.yml
+pgdata/
+
+# ---- IDE / editor ----
+.vscode/
+.idea/
+*.swp
+
+# ---- OS files ----
+.DS_Store
+Thumbs.db
+
+# ---- Playwright ----
+test-results/
+playwright-report/
