@@ -214,7 +214,39 @@ function Status() {
   )
 }
 
-function CartDrawer({ cart, open, onClose }) {
+function AuthModal({ onClose, onDone }) {
+  const [mode, setMode] = useState('login')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const submit = async (e) => {
+    e.preventDefault()
+    setBusy(true); setError('')
+    try { onDone(await (mode === 'login' ? api.login : api.register)(email, password)) }
+    catch (err) { setError(err.message) }
+    finally { setBusy(false) }
+  }
+  return (
+    <div className="scrim center" onClick={onClose}>
+      <section className="modal auth" role="dialog" aria-label="Account" onClick={(e) => e.stopPropagation()}>
+        <button className="x" onClick={onClose} aria-label="Close">✕</button>
+        <form onSubmit={submit}>
+          <h2>{mode === 'login' ? 'Sign in' : 'Create account'}</h2>
+          <label>Email<input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+          <label>Password<input type="password" required minLength={8} maxLength={72} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+          {error && <p className="note err">{error}</p>}
+          <button className="btn" disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}</button>
+          <button type="button" className="link" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError('') }}>
+            {mode === 'login' ? 'Need an account? Create one' : 'Have an account? Sign in'}
+          </button>
+        </form>
+      </section>
+    </div>
+  )
+}
+
+function CartDrawer({ cart, open, onClose, user, onAuth }) {
   const [email, setEmail] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -276,9 +308,11 @@ function CartDrawer({ cart, open, onClose }) {
                 <dt>Shipping</dt><dd>{price.shipping ? money(price.shipping) : 'Free'}</dd>
                 <dt>Total</dt><dd><strong>{money(price.total)}</strong></dd>
               </dl>
-              <label>Email for order updates<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" /></label>
+              {MODE !== 'live' && <label>Email for order updates<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" /></label>}
               {error && <p className="note err">{error}</p>}
-              <button className="btn" disabled={busy}>{busy ? 'Placing order…' : `Place order · ${money(price.total)}`}</button>
+              {MODE === 'live' && !user
+                ? <button type="button" className="btn" onClick={onAuth}>Sign in to place order</button>
+                : <button className="btn" disabled={busy}>{busy ? 'Placing order…' : `Place order · ${money(price.total)}`}</button>}
             </footer>
           </form>
         )}
@@ -293,6 +327,8 @@ export default function App() {
   const [open, setOpen] = useState(false)
   const [view, setView] = useState(null)
   const [toast, setToast] = useState('')
+  const [user, setUser] = useState(() => api.user())
+  const [authOpen, setAuthOpen] = useState(false)
   const [saved, setSaved] = useStored('orestes_saved', [])
   const [dark, setDark] = useStored('orestes_dark', matchMedia('(prefers-color-scheme: dark)').matches)
   useEffect(() => { document.documentElement.dataset.theme = dark ? 'dark' : 'light' }, [dark])
@@ -312,6 +348,9 @@ export default function App() {
           {[['shop', 'Shop'], ['orders', 'Orders'], ['status', 'Status']].map(([k, l]) => <a key={k} href={`#${k}`} aria-current={page === k ? 'page' : undefined}>{l}</a>)}
         </nav>
         <button className="iconbtn" onClick={() => setDark((d) => !d)} aria-label="Toggle dark mode">{dark ? '☀' : '☾'}</button>
+        {MODE === 'live' && (user
+          ? <button className="iconbtn wide" onClick={() => { api.logout(); setUser(null) }} title="Sign out">{user.email.split('@')[0]} · Sign out</button>
+          : <button className="iconbtn wide" onClick={() => setAuthOpen(true)}>Sign in</button>)}
         <button className="cartbtn" onClick={() => setOpen(true)}>Cart <b>{cart.count}</b></button>
       </header>
       <main>
@@ -319,7 +358,8 @@ export default function App() {
       </main>
       {MODE === 'mock' && <p className="foot">Demo data: products and orders are stored in this browser. Set VITE_API_MODE=live to use the gateway.</p>}
       {view && <ProductModal p={view} onClose={closeView} onAdd={onAdd} wish={wish} />}
-      <CartDrawer cart={cart} open={open} onClose={() => setOpen(false)} />
+      {authOpen && <AuthModal onClose={() => setAuthOpen(false)} onDone={(u) => { setUser(u); setAuthOpen(false) }} />}
+      <CartDrawer cart={cart} open={open} onClose={() => setOpen(false)} user={user} onAuth={() => { setOpen(false); setAuthOpen(true) }} />
       <div className="toast" role="status" data-show={!!toast}>{toast}</div>
     </>
   )

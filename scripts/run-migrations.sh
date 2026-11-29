@@ -13,4 +13,7 @@ DB_USER="${DATABASE_USER:-postgres}"
 DB_PASS="${DATABASE_PASS:-postgres}"
 
 export PGPASSWORD="$DB_PASS"
-psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -f migrations/001_init_schema.sql
+
+for f in migrations/*.sql; do
+  psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -f "$f"
+done

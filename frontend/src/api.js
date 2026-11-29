@@ -29,13 +29,32 @@ const CATALOG = [
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* storage unavailable */ } }
 
-async function json(path, init) {
-  const r = await fetch(BASE + path, { headers: { 'Content-Type': 'application/json' }, ...init })
-  if (!r.ok) throw new Error(`${init?.method ?? 'GET'} ${path} failed (${r.status})`)
+function session({ token, user }) {
+  write('orestes_token', token)
+  write('orestes_user', user)
+  return user
+}
+
+async function json(path, init = {}) {
+  const token = read('orestes_token', null)
+  const r = await fetch(BASE + path, {
+    ...init,
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...init.headers },
+  })
+  if (!r.ok) {
+    const msg = await r.json().then((b) => b.error).catch(() => null)
+    if (r.status === 401 && token) { write('orestes_token', null); write('orestes_user', null) }
+    throw new Error(msg ?? `${init.method ?? 'GET'} ${path} failed (${r.status})`)
+  }
   return r.json()
 }
 
 export const api = {
+  user: () => read('orestes_user', null),
+  login: async (email, password) => session(await json('/api/v1/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) })),
+  register: async (email, password) => session(await json('/api/v1/auth/register', { method: 'POST', body: JSON.stringify({ email, password }) })),
+  logout() { write('orestes_token', null); write('orestes_user', null) },
+
   async products() {
     if (MODE === 'live') return json('/api/v1/products') // LIVE: [{id,name,category,price_cents,...}]
     return CATALOG
@@ -45,7 +64,7 @@ export const api = {
   async createOrder({ email, items, promo }) {
     const total_cents = pricing(items.reduce((s, i) => s + i.price_cents * i.qty, 0), promo).total
     if (MODE === 'live') {
-      return json('/api/v1/orders', { method: 'POST', body: JSON.stringify({ email, promo, items: items.map(({ id, qty }) => ({ product_id: id, qty })) }) }) // LIVE
+      return json('/api/v1/orders', { method: 'POST', body: JSON.stringify({ promo, items: items.map(({ id, qty }) => ({ product_id: id, qty })) }) }) // LIVE
     }
     const orders = read('orestes_orders', [])
     const order = { id: (orders[0]?.id ?? 1000) + 1, email, status: 'pending', total_cents, created_at: new Date().toISOString(), items }

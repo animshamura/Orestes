@@ -42,3 +42,6 @@ Thumbs.db
 # ---- Playwright ----
 test-results/
 playwright-report/
+
+# ---- Kubernetes secrets ----
+deployments/k8s/secret.yaml

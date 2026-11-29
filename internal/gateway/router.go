@@ -9,7 +9,10 @@ import (
 	httpSwagger "github.com/swaggo/http-swagger"
 )
 
-func NewRouter() http.Handler {
+// Route registers extra handlers (API routes) on the gateway mux.
+type Route func(mux *http.ServeMux)
+
+func NewRouter(extra ...Route) http.Handler {
 	mux := http.NewServeMux()
 	h := health.NewHandler()
 	
@@ -26,7 +29,12 @@ func NewRouter() http.Handler {
 	// Swagger UI with embedded documentation
 	mux.Handle("/swagger/", httpSwagger.Handler())
 
-	return WithTracing(mux)
+	for _, add := range extra {
+		add(mux)
+	}
+
+	// Outermost first: tracing, security headers, body size cap, per-IP rate limit.
+	return WithTracing(SecurityHeaders(MaxBody(1 << 20)(RateLimit(20, 200)(mux))))
 }
 
 // handleRoot godoc

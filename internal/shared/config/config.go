@@ -7,6 +7,9 @@ import (
 	"github.com/spf13/viper"
 )
 
+// DefaultJWTSecret is for local development only; production refuses to start with it.
+const DefaultJWTSecret = "dev-only-change-me-dev-only-change-me"
+
 type Config struct {
 	App struct {
 		Name string
@@ -27,6 +30,12 @@ type Config struct {
 		Host string
 		Port string
 	}
+	Auth struct {
+		JWTSecret string
+	}
+	Kafka struct {
+		Brokers string
+	}
 }
 
 func Load() (*Config, error) {
@@ -45,6 +54,8 @@ func Load() (*Config, error) {
 	v.SetDefault("DATABASE_NAME", "ecommerce")
 	v.SetDefault("REDIS_HOST", "localhost")
 	v.SetDefault("REDIS_PORT", "6379")
+	v.SetDefault("JWT_SECRET", DefaultJWTSecret)
+	v.SetDefault("KAFKA_BROKERS", "")
 
 	cfg := &Config{}
 	cfg.App.Name = v.GetString("APP_NAME")
@@ -58,6 +69,8 @@ func Load() (*Config, error) {
 	cfg.Database.Name = v.GetString("DATABASE_NAME")
 	cfg.Redis.Host = v.GetString("REDIS_HOST")
 	cfg.Redis.Port = v.GetString("REDIS_PORT")
+	cfg.Auth.JWTSecret = v.GetString("JWT_SECRET")
+	cfg.Kafka.Brokers = v.GetString("KAFKA_BROKERS")
 
 	if cfg.HTTP.Port == "" {
 		return nil, fmt.Errorf("HTTP_PORT is required")

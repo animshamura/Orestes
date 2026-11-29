@@ -1,0 +1,6 @@
+.git
+frontend
+scripts
+docs/screenshots
+**/node_modules
+*.md

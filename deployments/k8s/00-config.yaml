@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Namespace
+metadata: { name: orestes }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: orestes-config, namespace: orestes }
+data:
+  APP_ENV: production
+  HTTP_PORT: "8080"
+  DATABASE_HOST: postgres
+  DATABASE_PORT: "5432"
+  DATABASE_USER: postgres
+  DATABASE_NAME: ecommerce
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  KAFKA_BROKERS: ""            # set to your broker list (e.g. a managed Kafka); empty disables events
+  OTEL_EXPORTER_OTLP_ENDPOINT: ""   # e.g. tempo.monitoring.svc:4317

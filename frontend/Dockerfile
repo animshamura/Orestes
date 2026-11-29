@@ -12,6 +12,8 @@ RUN npm run build
 
 # ---- serve ----
 FROM nginx:1.27-alpine
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# The official nginx image renders templates/*.template with the env vars below at start-up.
+ENV NGINX_RESOLVER=127.0.0.11 GATEWAY_UPSTREAM=http://api-gateway:8080
+COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80

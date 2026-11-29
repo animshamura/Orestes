@@ -88,3 +88,7 @@ input{color:var(--ink)}
 :root[data-theme=dark] .pill{background:var(--line)}
 :root[data-theme=dark] .pill.pending{background:#3a2f14}:root[data-theme=dark] .pill.ok{background:#12382a}:root[data-theme=dark] .pill.bad{background:#40201e}
 @media (max-width:700px){.modal{grid-template-columns:1fr}.modal .big{max-width:160px;justify-self:center}.toolbar{flex-wrap:wrap}}
+
+.iconbtn.wide{width:auto;padding:0 12px;font:inherit;font-size:.9rem;white-space:nowrap}
+.modal.auth{grid-template-columns:1fr;max-width:380px}
+.modal.auth form{display:grid;gap:12px}

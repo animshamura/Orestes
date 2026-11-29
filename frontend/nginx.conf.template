@@ -3,11 +3,13 @@ server {
   root /usr/share/nginx/html;
   index index.html;
 
-  # Forward /gw/* to the Go gateway (same role as the Vite dev proxy).
-  # Variable + resolver means nginx still starts if the gateway isn't up yet.
+  add_header X-Content-Type-Options nosniff always;
+  add_header X-Frame-Options DENY always;
+
+  # Forward /gw/* to the Go gateway. Variables + resolver let nginx start before the gateway is up.
   location /gw/ {
-    resolver 127.0.0.11 valid=10s;
-    set $gateway http://api-gateway:8080;
+    resolver ${NGINX_RESOLVER} valid=10s;
+    set $gateway ${GATEWAY_UPSTREAM};
     rewrite ^/gw/(.*)$ /$1 break;
     proxy_pass $gateway;
     proxy_set_header Host $host;
