@@ -42,6 +42,21 @@ function Lens({ hue, className }) {
   )
 }
 
+// Real product photo from /public/products/<id>.webp (or p.image); falls back to the drawn lens.
+function ProductImage({ p, className, alt = '' }) {
+  const [failed, setFailed] = useState(false)
+  if (failed) return <Lens hue={p.hue ?? 220} className={className} />
+  return (
+    <img
+      src={p.image ?? `/products/${p.id}.webp`}
+      alt={alt}
+      loading="lazy"
+      className={`${className} photo`}
+      onError={() => setFailed(true)}
+    />
+  )
+}
+
 function Aperture() {
   const [open, setOpen] = useState(false)
   const blades = [0, 60, 120, 180, 240, 300]
@@ -102,7 +117,7 @@ function Shop({ onAdd, wish, onOpen }) {
         {shown.map((p) => (
           <article key={p.id} className="card">
             <button className={wish.has(p.id) ? 'heart on' : 'heart'} onClick={() => wish.toggle(p.id)} aria-pressed={wish.has(p.id)} aria-label={`Save ${p.name}`}>♥</button>
-            <button className="artbtn" onClick={() => onOpen(p)} aria-label={`View ${p.name}`}><Lens hue={p.hue ?? 220} className="art" /></button>
+            <button className="artbtn" onClick={() => onOpen(p)} aria-label={`View ${p.name}`}><ProductImage p={p} className="art" /></button>
             <div className="meta"><span>{p.category}</span><strong>{money(p.price_cents)}</strong></div>
             <h3><button className="link" onClick={() => onOpen(p)}>{p.name}</button></h3>
             <p>{p.blurb}</p>
@@ -125,7 +140,7 @@ function ProductModal({ p, onClose, onAdd, wish }) {
     <div className="scrim center" onClick={onClose}>
       <section className="modal" role="dialog" aria-label={p.name} onClick={(e) => e.stopPropagation()}>
         <button className="x" onClick={onClose} aria-label="Close">✕</button>
-        <Lens hue={p.hue ?? 220} className="big" />
+        <ProductImage p={p} className="big" alt={p.name} />
         <div className="info">
           <span className="tag">{p.category}</span>
           <h2>{p.name}</h2>
@@ -286,7 +301,7 @@ function CartDrawer({ cart, open, onClose, user, onAuth }) {
             <ul className="lines">
               {cart.lines.map((l) => (
                 <li key={l.id}>
-                  <Lens hue={l.hue ?? 220} className="thumb" />
+                  <ProductImage p={l} className="thumb" />
                   <div><strong>{l.name}</strong><span>{money(l.price_cents)}</span></div>
                   <div className="qty">
                     <button type="button" onClick={() => cart.setQty(l.id, l.qty - 1)} aria-label={`Remove one ${l.name}`}>−</button>

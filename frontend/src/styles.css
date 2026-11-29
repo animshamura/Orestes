@@ -92,3 +92,10 @@ input{color:var(--ink)}
 .iconbtn.wide{width:auto;padding:0 12px;font:inherit;font-size:.9rem;white-space:nowrap}
 .modal.auth{grid-template-columns:1fr;max-width:380px}
 .modal.auth form{display:grid;gap:12px}
+
+/* real product photos */
+.photo{object-fit:cover;aspect-ratio:1/1;border-radius:12px;background:#fff;display:block}
+.card .art.photo{max-width:100%;width:100%}
+.modal .big.photo{width:100%}
+.thumb.photo{width:48px;height:48px;border-radius:8px}
+@media (max-width:700px){.modal .big.photo{max-width:240px}}
