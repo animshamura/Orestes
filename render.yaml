@@ -1,0 +1,50 @@
+# Render Blueprint: place this file at the ROOT of the Orestes repo.
+# Dashboard: New + > Blueprint > pick the repo > Apply.
+services:
+  - type: web
+    name: orestes-api
+    runtime: docker
+    plan: free                      # change to "starter" to avoid sleeping when idle
+    region: oregon                  # keep the same region as the database
+    dockerfilePath: ./deployments/docker/api-gateway.Dockerfile
+    dockerContext: .
+    healthCheckPath: /health/live
+    autoDeploy: true
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: HTTP_HOST
+        value: 0.0.0.0
+      - key: HTTP_PORT              # the app reads HTTP_PORT, not PORT
+        value: "8080"
+      - key: DATABASE_HOST
+        fromDatabase:
+          name: orestes-db
+          property: host
+      - key: DATABASE_PORT
+        fromDatabase:
+          name: orestes-db
+          property: port
+      - key: DATABASE_USER
+        fromDatabase:
+          name: orestes-db
+          property: user
+      - key: DATABASE_PASS
+        fromDatabase:
+          name: orestes-db
+          property: password
+      - key: DATABASE_NAME
+        fromDatabase:
+          name: orestes-db
+          property: database
+      - key: DATABASE_SSLMODE
+        value: require
+      - key: JWT_SECRET             # production refuses the built-in default secret
+        generateValue: true
+
+databases:
+  - name: orestes-db
+    plan: free                      # free Postgres is time-limited on Render; check current terms
+    region: oregon
+    databaseName: ecommerce
+    user: orestes
