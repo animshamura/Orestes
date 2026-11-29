@@ -1,0 +1,5 @@
+{
+  "rewrites": [
+    { "source": "/gw/:path*", "destination": "https://orestes-api.onrender.com/:path*" }
+  ]
+}
